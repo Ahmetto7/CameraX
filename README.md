@@ -2,10 +2,6 @@
 
 A sleek, modern camera application built with **Jetpack Compose** and **CameraX**, featuring photo capture, video recording, and automatic gallery saving — all wrapped in a premium dark-themed UI.
 
-<p align="center">
-  <img src="app/src/main/res/drawable/app_icon.xml" width="120" alt="App Icon"/>
-</p>
-
 ---
 
 ## ✨ Features
