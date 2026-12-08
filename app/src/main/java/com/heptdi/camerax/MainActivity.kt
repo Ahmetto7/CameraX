@@ -27,13 +27,19 @@ import androidx.camera.view.video.AudioConfig
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,10 +58,14 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +76,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
@@ -75,7 +88,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.heptdi.camerax.presentation.CameraPreview
 import com.heptdi.camerax.presentation.MainViewModel
 import com.heptdi.camerax.presentation.PhotoBottomSheetContent
-import com.heptdi.camerax.ui.theme.CameraRecordingRed
 import com.heptdi.camerax.ui.theme.CameraXTheme
 import kotlinx.coroutines.launch
 
@@ -123,7 +135,10 @@ class MainActivity : ComponentActivity() {
                 var flipRotation by remember { mutableStateOf(0f) }
                 val animatedRotation by animateFloatAsState(
                     targetValue = flipRotation,
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    ),
                     label = "cameraFlipRotation"
                 )
 
@@ -138,10 +153,17 @@ class MainActivity : ComponentActivity() {
                     label = "recAlpha"
                 )
 
-                val recordBorderColor by animateColorAsState(
-                    targetValue = if (isRecording) CameraRecordingRed else Color.White,
+                val recordContainerColor by animateColorAsState(
+                    targetValue = if (isRecording) MaterialTheme.colorScheme.errorContainer
+                    else MaterialTheme.colorScheme.secondaryContainer,
                     animationSpec = tween(300),
-                    label = "recordBorder"
+                    label = "recordContainer"
+                )
+                val recordContentColor by animateColorAsState(
+                    targetValue = if (isRecording) MaterialTheme.colorScheme.onErrorContainer
+                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    animationSpec = tween(300),
+                    label = "recordContent"
                 )
 
                 val viewModel: MainViewModel = viewModel()
@@ -150,9 +172,9 @@ class MainActivity : ComponentActivity() {
                 BottomSheetScaffold(
                     scaffoldState = scaffoldState,
                     sheetPeekHeight = 0.dp,
-                    sheetContainerColor = Color(0xFF1A1A1A),
-                    sheetContentColor = Color.White,
-                    sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    sheetContentColor = MaterialTheme.colorScheme.onSurface,
+                    sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                     sheetContent = {
                         PhotoBottomSheetContent(
                             bitmaps = bitmaps,
@@ -171,36 +193,37 @@ class MainActivity : ComponentActivity() {
                         )
 
                         if (isRecording) {
-                            Row(
+                            Surface(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
-                                    .padding(top = 48.dp)
-                                    .background(
-                                        Color.Black.copy(alpha = 0.5f),
-                                        shape = RoundedCornerShape(20.dp)
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(top = 48.dp),
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            CameraRecordingRed.copy(alpha = recAlpha)
-                                        )
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "REC",
-                                    color = CameraRecordingRed.copy(alpha = recAlpha),
-                                    fontSize = 14.sp,
-                                    letterSpacing = 2.sp
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                MaterialTheme.colorScheme.error.copy(alpha = recAlpha)
+                                            )
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "REC",
+                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = recAlpha),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        letterSpacing = 2.sp
+                                    )
+                                }
                             }
                         }
 
-                        IconButton(
+                        MorphIconButton(
                             onClick = {
                                 controller.cameraSelector =
                                     if (controller.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA) {
@@ -210,98 +233,64 @@ class MainActivity : ComponentActivity() {
                                     }
                                 flipRotation += 180f
                             },
-                            modifier = Modifier
-                                .padding(start = 16.dp, top = 48.dp)
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.4f))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Cameraswitch,
-                                contentDescription = "Switch Camera",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .rotate(animatedRotation)
-                            )
-                        }
+                            icon = Icons.Default.Cameraswitch,
+                            contentDescription = "Switch Camera",
+                            modifier = Modifier.padding(start = 16.dp, top = 48.dp),
+                            size = 48.dp,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            iconModifier = Modifier.rotate(animatedRotation)
+                        )
 
-                        Row(
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.BottomCenter)
-                                .padding(start = 16.dp, end = 16.dp, bottom = 44.dp)
-                                .background(
-                                    Color.Black.copy(alpha = 0.5f),
-                                    shape = RoundedCornerShape(28.dp)
-                                )
-                                .padding(horizontal = 24.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(start = 16.dp, end = 16.dp, bottom = 44.dp),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    scope.launch {
-                                        scaffoldState.bottomSheetState.expand()
-                                    }
-                                },
+                            Row(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.15f))
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.PhotoLibrary,
+                                MorphIconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            scaffoldState.bottomSheetState.expand()
+                                        }
+                                    },
+                                    icon = Icons.Default.PhotoLibrary,
                                     contentDescription = "Open gallery",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
+                                    size = 56.dp
                                 )
-                            }
 
-                            IconButton(
-                                onClick = {
-                                    takePhoto(
-                                        controller = controller,
-                                        onPhotoTaken = { viewModel.onTakePhoto(it) }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .border(4.dp, Color.White, CircleShape)
-                                    .padding(4.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.2f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White)
+                                ShutterButton(
+                                    onClick = {
+                                        takePhoto(
+                                            controller = controller,
+                                            onPhotoTaken = { viewModel.onTakePhoto(it) }
+                                        )
+                                    }
                                 )
-                            }
 
-                            IconButton(
-                                onClick = {
-                                    recordVideo(
-                                        controller = controller,
-                                        currentRecording = recording,
-                                        onRecordingChanged = { recording = it }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .border(2.dp, recordBorderColor, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isRecording) CameraRecordingRed.copy(alpha = 0.3f)
-                                        else Color.White.copy(alpha = 0.15f)
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.Videocam,
+                                MorphIconButton(
+                                    onClick = {
+                                        recordVideo(
+                                            controller = controller,
+                                            currentRecording = recording,
+                                            onRecordingChanged = { recording = it }
+                                        )
+                                    },
+                                    icon = if (isRecording) Icons.Default.Stop else Icons.Default.Videocam,
                                     contentDescription = if (isRecording) "Stop recording" else "Record a video",
-                                    tint = if (isRecording) CameraRecordingRed else Color.White,
-                                    modifier = Modifier.size(24.dp)
+                                    size = 56.dp,
+                                    containerColor = recordContainerColor,
+                                    contentColor = recordContentColor,
+                                    restCorner = if (isRecording) 16.dp else 28.dp
                                 )
                             }
                         }
@@ -449,6 +438,95 @@ class MainActivity : ComponentActivity() {
         val CAMERAX_PERMISSIONS = arrayOf(
             android.Manifest.permission.CAMERA,
             android.Manifest.permission.RECORD_AUDIO
+        )
+    }
+}
+
+@Composable
+private fun MorphIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 52.dp,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    restCorner: Dp = size / 2,
+    iconModifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else restCorner,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "buttonCorner"
+    )
+
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(corner),
+        interactionSource = interaction,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(24.dp).then(iconModifier)
+        )
+    }
+}
+
+@Composable
+private fun ShutterButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "shutterScale"
+    )
+    val innerCorner by animateDpAsState(
+        targetValue = if (pressed) 18.dp else 30.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "shutterCorner"
+    )
+
+    Box(
+        modifier = modifier
+            .size(76.dp)
+            .scale(scale)
+            .border(4.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClickLabel = "Take photo",
+                onClick = onClick
+            )
+            .padding(8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(innerCorner))
+                .background(MaterialTheme.colorScheme.onSurface)
         )
     }
 }
